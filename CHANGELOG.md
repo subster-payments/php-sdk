@@ -2,6 +2,12 @@
 
 All notable changes to `subster-payments/php-sdk` will be documented in this file.
 
+## v2.6.0 - 2026-12-02
+
+- Added `subscriptions()->cancel()` to stop subscription renewal for an expected billing period, with an optional refund of the latest payment.
+- Added typed cancellation results with the subscription event and its payload, plus a nullable `RefundData` for confirmed, pending, or failed refunds.
+- Sends refund idempotency keys through the `Idempotency-Key` header.
+
 ## v2.5.0 - 2026-08-31
 
 - Added `subscriptions()->previewPlanChange()` with typed preview request and persisted quote response data objects.

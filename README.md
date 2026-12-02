@@ -301,6 +301,32 @@ $portalSession = $subster->billingPortalSessions()->create(
 );
 ```
 
+### Отмена продления подписки
+
+Передайте начало текущего периода из Subster. Обычная отмена отключает автопродление и сохраняет доступ до конца оплаченного периода.
+
+```php
+use Subster\PhpSdk\DataObjects\CancelSubscriptionData;
+
+$result = $subster->subscriptions()->cancel('subscription-id', new CancelSubscriptionData(
+    period_starts_at: $currentPeriodStartsAt,
+));
+```
+
+Чтобы вместе с отменой вернуть доступный остаток последнего платежа, укажите ID инвойса, сумму, причину и ключ операции.
+
+```php
+$result = $subster->subscriptions()->cancel('subscription-id', new CancelSubscriptionData(
+    period_starts_at: $currentPeriodStartsAt,
+    invoice: 'invoice-id',
+    amount: 500.00,
+    reason: 'Customer request',
+    idempotency_key: 'cancellation-refund-operation-id',
+));
+```
+
+При повторе используйте те же параметры и ключ. `$result->refund` содержит `RefundData` с типизированным статусом возврата. `$result->event` и `$result->data` содержат тип события и данные подписки, когда API их возвращает. Ошибки API, включая конфликты `409`, передаются через Saloon `RequestException`.
+
 ### Смена тарифа подписки
 
 Перед сменой тарифа вызовите `previewPlanChange`: Subster вернет точную котировку, действующую 15 минут. Покажите сумму пользователю и передайте ID котировки в отдельный подтверждающий `changePlan` с устойчивым ключом идемпотентности.
