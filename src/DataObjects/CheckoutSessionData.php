@@ -18,6 +18,7 @@ class CheckoutSessionData extends Data
         public readonly ?CheckoutPaymentAttemptState $payment_attempt_state = null,
         public readonly ?float $amount = null,
         public readonly ?string $currency = null,
+        public readonly ?CheckoutPricingData $pricing = null,
     ) {}
 
     public static function fromSaloon(array $response): self
@@ -38,6 +39,7 @@ class CheckoutSessionData extends Data
                 : null,
             amount: isset($response['amount']) ? floatval($response['amount']) : null,
             currency: isset($response['currency']) ? strval($response['currency']) : null,
+            pricing: isset($response['pricing']) ? CheckoutPricingData::fromSaloon($response['pricing']) : null,
         );
     }
 }

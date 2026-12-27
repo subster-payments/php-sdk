@@ -174,6 +174,52 @@ $session = $subster->checkoutSessions()->create(
 );
 ```
 
+### Подтверждение цены разовой покупки
+
+Сначала обновите Subster. Старый сервер может проигнорировать ожидаемую сумму. Для оплаты через hosted checkout, включая переход на форму после попытки списания с карты, настройте [CloudPayments Check](https://developers.cloudpayments.ru/#check) на терминале. Направляйте подписанные POST-запросы в формате `application/x-www-form-urlencoded` на `/api/callbacks/cloudpayments/check` сервера Subster. Проверьте подтверждение и отказ на тестовом терминале до включения функции у клиентов SDK. Без Check платёж может пройти у провайдера, а Subster не сможет автоматически подтвердить его по этой сессии.
+
+Запрашивайте расчёт для существующего клиента и одного разового тарифа при каждом изменении количества или кода. Запрос не создаёт счёт и не резервирует скидку.
+
+```php
+use Subster\PhpSdk\DataObjects\PreviewCheckoutSessionData;
+
+$pricing = $subster->checkoutSessions()->preview(new PreviewCheckoutSessionData(
+    customer: $customerId,
+    items: [['plan' => $planId, 'quantity' => 100]],
+    promotion_code: 'SAVE10',
+));
+```
+
+Покажите покупателю `subtotal_amount_minor`, `discount_amount_minor` и `total_amount_minor`. Все три поля и `items[0]->unit_amount_minor` содержат целое число копеек для RUB. Валюта доступна через `$pricing->currency->value`. Без кода `promotion_code` равен `null`. Для действующего кода доступны `id`, `code` и `expires_at` (`DateTimeImmutable` в UTC или `null`). Скидка учитывает минимальный платёж 1 ₽.
+
+После явного подтверждения используйте сохранённый на сервере расчёт и уникальный ключ операции. Пара `expected_amount_minor` и `expected_currency` обязательна для проверки цены. Поле `expected_subtotal_amount_minor` дополнительно фиксирует сумму до скидки.
+
+```php
+use Subster\PhpSdk\DataObjects\CreateCheckoutSessionData;
+use Subster\PhpSdk\Enums\PaymentStrategy;
+
+$item = $pricing->items[0];
+$session = $subster->checkoutSessions()->create(new CreateCheckoutSessionData(
+    customer: $pricing->customer,
+    items: [['plan' => $item->plan, 'quantity' => $item->quantity]],
+    success_url: 'https://example.ru/billing/success',
+    promotion_code: $pricing->promotion_code?->code,
+    payment_strategy: PaymentStrategy::DefaultThenCheckout,
+    idempotency_key: $orderId,
+    expected_amount_minor: $pricing->total_amount_minor,
+    expected_currency: $pricing->currency,
+    expected_subtotal_amount_minor: $pricing->subtotal_amount_minor,
+));
+```
+
+Для перехода к форме без попытки списания с карты используйте `PaymentStrategy::HostedCheckout`. В обоих случаях проверка выполняется до списания. На странице оплаты подтверждённую скидку изменить нельзя. Сверяйте `$session->pricing` и результат `checkoutSessions()->get($session->id)->pricing` с сохранённым расчётом. Для оплаченной разовой покупки тот же расчёт доступен в `data.pricing` события `checkout.session.completed`. Для старых сессий свойство `pricing` равно `null`.
+
+Ошибки HTTP остаются исключениями Saloon. В обработчике `catch (\Saloon\Exceptions\Request\RequestException $e)` вызовите `$error = \Subster\PhpSdk\DataObjects\CheckoutErrorData::fromException($e)`. Поле `code` содержит `CheckoutErrorCode` или `null` для неизвестного ответа. Доступны также `raw_code`, `status` и `message`.
+
+- При `price_changed` (409) покажите `$error->current_pricing` и заново запросите подтверждение с новым ключом операции.
+- При отклонении кода (422) используйте `current_pricing` для показа полной цены. Не списывайте её автоматически. Для `promotion_code_minimum_amount` доступен `minimum_amount_minor`. При `customer_not_found` сначала создайте или найдите клиента в нужном аккаунте.
+- После таймаута (`FatalRequestException`), ошибки 5xx или неизвестного ответа сохраняйте код. Повторяйте создание с теми же параметрами и ключом. Изменение параметров уже созданной сессии даст `idempotency_conflict`.
+
 Статус checkout-сессии можно получить по ее ID:
 
 ```php

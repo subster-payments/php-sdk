@@ -87,6 +87,10 @@ return redirect()->away($session->url);
 
 Pass `promotion_code` only when the customer supplied a code. The SDK omits `null` and blank promotion codes from the request body; validation failures from Subster should be shown as checkout errors.
 
+For one-time purchases, call `checkoutSessions()->preview(new PreviewCheckoutSessionData($customer, $items, $code))`. Preview does not reserve a discount. Display the integer minor-unit totals. After explicit confirmation, pass the same purchase with `expected_amount_minor`, `expected_currency` (Currency enum) and optionally `expected_subtotal_amount_minor` to create. Use one stable idempotency key per order. Compare `pricing` on creation and polling with the confirmed values and verify the completed webhook's `data.pricing`. Older sessions can omit pricing.
+
+Use `CheckoutErrorData::fromException($exception)` for Saloon RequestException. On price changes or an invalid code, present the new price for confirmation. Keep saved codes on transport errors and 5xx responses, and retry an uncertain creation with identical input and key.
+
 Use `checkoutSessions()->get($sessionId)` when the application needs to poll or verify checkout status server-side.
 
 ## Checkout Items

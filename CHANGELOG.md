@@ -2,6 +2,12 @@
 
 All notable changes to `subster-payments/php-sdk` will be documented in this file.
 
+## v2.7.0 - 2026-12-28
+
+- Added `checkoutSessions()->preview()` for one-time purchases with optional promotion codes and typed pricing in integer minor units.
+- Added optional `expected_amount_minor`, `expected_currency` and `expected_subtotal_amount_minor` to checkout creation. Confirmed sessions include nullable `pricing` on create and status responses.
+- Added `CheckoutErrorData::fromException()` and `CheckoutErrorCode` for Saloon errors, including the current pricing when available.
+
 ## v2.6.0 - 2026-12-02
 
 - Added `subscriptions()->cancel()` to stop subscription renewal for an expected billing period, with an optional refund of the latest payment.

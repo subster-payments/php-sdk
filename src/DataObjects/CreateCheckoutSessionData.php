@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Subster\PhpSdk\DataObjects;
 
 use Subster\PhpSdk\Concerns\Data;
+use Subster\PhpSdk\Enums\Currency;
 use Subster\PhpSdk\Enums\PaymentStrategy;
 
 class CreateCheckoutSessionData extends Data
@@ -21,5 +22,8 @@ class CreateCheckoutSessionData extends Data
         public readonly ?string $promotion_code = null,
         public readonly ?PaymentStrategy $payment_strategy = null,
         public readonly ?string $idempotency_key = null,
+        public readonly ?int $expected_amount_minor = null,
+        public readonly ?Currency $expected_currency = null,
+        public readonly ?int $expected_subtotal_amount_minor = null,
     ) {}
 }

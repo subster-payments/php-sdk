@@ -222,3 +222,17 @@ it('matches finite API values', function (): void {
         'refund.succeeded',
     ]);
 });
+
+it('keeps all v2.6 checkout arguments and normalizes both purchase request types alike', function () {
+    $items = [['plan' => 'plan', 'quantity' => null]];
+    $create = new CreateCheckoutSessionData('buyer', $items, 'https://example.test', null, null, ' 0 ', PaymentStrategy::HostedCheckout, 'key');
+    $preview = new Subster\PhpSdk\DataObjects\PreviewCheckoutSessionData('buyer', $items, ' 0 ');
+    $purchase = (new Subster\PhpSdk\Requests\PreviewCheckoutSessionRequest($preview))->body()->all();
+    $body = (new Subster\PhpSdk\Requests\CreateCheckoutSessionRequest($create))->body()->all();
+    expect($purchase)->toBe(['customer' => 'buyer', 'items' => [['plan' => 'plan']], 'promotion_code' => '0'])
+        ->and(array_intersect_key($body, $purchase))->toBe($purchase)
+        ->and($create->expected_amount_minor)->toBeNull()->and($create->expected_currency)->toBeNull()
+        ->and($create->expected_subtotal_amount_minor)->toBeNull()->and($create->idempotency_key)->toBe('key')
+        ->and(CheckoutSessionData::fromSaloon(['id' => 'checkout', 'url' => 'link'])->pricing)->toBeNull()
+        ->and(CheckoutSessionStatusData::fromSaloon(['id' => 'checkout', 'status' => 'pending'])->pricing)->toBeNull();
+});
